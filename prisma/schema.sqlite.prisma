@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Domain {
+  TECHNOLOGY
+  ECONOMICS
+  GEOPOLITICS
+  CULTURE
+  ENVIRONMENT
+  OTHER
+}
+
+enum SignalType {
+  EVENT
+  WEAK_SIGNAL
+  EMERGING_PATTERN
+  CONTRADICTION
+  QUESTION
+  TREND
+}
+
+enum SignalSpeed {
+  TACTICAL
+  STRATEGIC
+  STRUCTURAL
+}
+
+enum TimeHorizon {
+  SHORT_TERM
+  MEDIUM_TERM
+  LONG_TERM
+}
+
+enum InboxStatus {
+  PENDING
+  APPROVED
+  DISMISSED
+}
+
+enum PatternStatus {
+  EMERGING
+  STRENGTHENING
+  STABLE
+  WEAKENING
+  RETIRED
+}
+
+model User {
+  id          String               @id @default(cuid())
+  email       String               @unique
+  name        String?
+  signals     Signal[]
+  rituals     WeeklyRitual[]
+  patterns    Pattern[]
+  generations AiGeneration[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model Signal {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  domain          Domain
+  signalType      SignalType
+  signalSpeed     SignalSpeed
+  timeHorizon     TimeHorizon
+  confidenceScore Float           @default(0.5)
+  sourceName      String?
+  sourceUrl       String?
+  geography       String?
+  observedAt      DateTime        @default(now())
+  reviewedAt      DateTime?
+  tags            SignalTag[]
+  ritualLinks     WeeklyRitualSignal[]
+  patternLinks    PatternSignal[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model SignalTag {
+  id       String @id @default(cuid())
+  signalId String
+  signal   Signal @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  tag      String
+
+  @@unique([signalId, tag])
+}
+
+model AutoCapturedSignal {
+  id              String      @id @default(cuid())
+  title           String
+  summary         String
+  rawText         String?
+  domainGuess     Domain?
+  signalTypeGuess SignalType?
+  signalSpeed     SignalSpeed @default(TACTICAL)
+  timeHorizon     TimeHorizon?
+  confidenceScore Float       @default(0.5)
+  sourceName      String
+  sourceUrl       String?
+  observedAt      DateTime    @default(now())
+  status          InboxStatus @default(PENDING)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model WeeklyRitual {
+  id               String              @id @default(cuid())
+  userId           String
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekStart        DateTime
+  weekEnd          DateTime
+  title            String
+  summary          String?
+  emergingPatterns String?
+  contradictions   String?
+  implications     String?
+  openQuestions    String?
+  confidenceScore  Float               @default(0.5)
+  signals          WeeklyRitualSignal[]
+  patternLinks     PatternRitual[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
+
+model WeeklyRitualSignal {
+  id             String       @id @default(cuid())
+  weeklyRitualId String
+  signalId       String
+  weeklyRitual   WeeklyRitual @relation(fields: [weeklyRitualId], references: [id], onDelete: Cascade)
+  signal         Signal       @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  @@unique([weeklyRitualId, signalId])
+}
+
+model Pattern {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  description     String
+  status          PatternStatus   @default(EMERGING)
+  convictionScore Float           @default(0.5)
+  signals         PatternSignal[]
+  rituals         PatternRitual[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model PatternSignal {
+  id        String  @id @default(cuid())
+  patternId String
+  signalId  String
+  pattern   Pattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  signal    Signal  @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  @@unique([patternId, signalId])
+}
+
+model PatternRitual {
+  id             String       @id @default(cuid())
+  patternId      String
+  weeklyRitualId String
+  pattern        Pattern      @relation(fields: [patternId], references: [id], onDelete: Cascade)
+  weeklyRitual   WeeklyRitual @relation(fields: [weeklyRitualId], references: [id], onDelete: Cascade)
+
+  @@unique([patternId, weeklyRitualId])
+}
+
+model AiGeneration {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType String
+  entityId   String?
+  promptType String
+  modelName  String
+  inputJson  Json
+  outputText String
+  createdAt  DateTime @default(now())
+}
